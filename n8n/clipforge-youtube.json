@@ -1,0 +1,873 @@
+{
+  "name": "Clipforge → YouTube Shorts",
+  "nodes": [
+    {
+      "id": "every-day",
+      "name": "Every day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10,
+              "triggerAtMinute": 17
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clip-any-video-form-",
+      "name": "Clip any video (form)",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "formTitle": "Clip a video and post it",
+        "formDescription": "Paste a link. Clipforge cuts the clips with subtitles, then they are uploaded to your YouTube channel.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Video link",
+              "placeholder": "https://www.youtube.com/watch?v=...",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "How many clips",
+              "fieldType": "number",
+              "placeholder": "Leave empty to use the number in Settings"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "webhookId": "6f3f1f0e-3f7b-4b52-9a53-0c1f5e7a9d10"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        120
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "clipforgeUrl",
+              "name": "clipforgeUrl",
+              "value": "http://localhost:3000",
+              "type": "string"
+            },
+            {
+              "id": "channels",
+              "name": "channels",
+              "value": "@MrBeast",
+              "type": "string"
+            },
+            {
+              "id": "minViews",
+              "name": "minViews",
+              "value": 1000000,
+              "type": "number"
+            },
+            {
+              "id": "minMinutes",
+              "name": "minMinutes",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "maxAgeDays",
+              "name": "maxAgeDays",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "clipsPerVideo",
+              "name": "clipsPerVideo",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "pickMode",
+              "name": "pickMode",
+              "value": "peaks",
+              "type": "string"
+            },
+            {
+              "id": "privacy",
+              "name": "privacy",
+              "value": "private",
+              "type": "string"
+            },
+            {
+              "id": "minutesBetweenPosts",
+              "name": "minutesBetweenPosts",
+              "value": 120,
+              "type": "number"
+            },
+            {
+              "id": "extraTags",
+              "name": "extraTags",
+              "value": "shorts, viral, clips",
+              "type": "string"
+            },
+            {
+              "id": "categoryId",
+              "name": "categoryId",
+              "value": "24",
+              "type": "string"
+            },
+            {
+              "id": "madeForKids",
+              "name": "madeForKids",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "requireSubtitles",
+              "name": "requireSubtitles",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "maxHours",
+              "name": "maxHours",
+              "value": 4,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "link-pasted-",
+      "name": "Link pasted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Link pasted?",
+              "leftValue": "={{ !!$json['Video link'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "read-the-pasted-link",
+      "name": "Read the pasted link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.clipforgeUrl }}/api/probe",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json['Video link'].trim() }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "use-the-pasted-link",
+      "name": "Use the pasted link",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const form = $('Settings').first().json;\nconst info = $input.first().json;\nreturn [{ json: {\n  url: form['Video link'].trim(),\n  title: info.title,\n  channel: '',\n  duration: info.duration,\n  clipCount: Number(form['How many clips']) || form.clipsPerVideo,\n} }];"
+      }
+    },
+    {
+      "id": "list-channels",
+      "name": "List channels",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "// Each entry can be a handle (@MrBeast), a channel link, or a channel id (UC...)\nconst list = $input.first().json.channels.split(/[\\n,]+/).map((c) => c.trim()).filter(Boolean);\nif (!list.length) throw new Error('Add at least one channel in the Settings node.');\nreturn list.map((entry) => {\n  const name = entry.replace(/\\/+$/, '').split('/').find((p) => p.startsWith('@') || /^UC[\\w-]{22}$/.test(p)) ?? entry;\n  const isId = /^UC[\\w-]{22}$/.test(name);\n  const query = isId ? 'id=' + name : 'forHandle=' + encodeURIComponent(name.startsWith('@') ? name : '@' + name);\n  return { json: { entry, query } };\n});"
+      }
+    },
+    {
+      "id": "find-channel",
+      "name": "Find channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        -80
+      ],
+      "parameters": {
+        "url": "=https://www.googleapis.com/youtube/v3/channels?part=contentDetails&{{ $json.query }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "check-channels",
+      "name": "Check channels",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "const found = $input.all().flatMap((i) => i.json.items ?? []);\nif (!found.length) throw new Error('YouTube found none of the channels in the Settings node. Check the spelling.');\nreturn found.map((c) => ({ json: { uploads: c.contentDetails.relatedPlaylists.uploads } }));"
+      }
+    },
+    {
+      "id": "latest-uploads",
+      "name": "Latest uploads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        -80
+      ],
+      "parameters": {
+        "url": "=https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId={{ $json.uploads }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "views-and-length",
+      "name": "Views and length",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        -80
+      ],
+      "parameters": {
+        "url": "=https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id={{ $json.items.map((v) => v.contentDetails.videoId).join(',') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "already-clipped",
+      "name": "Already clipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        -80
+      ],
+      "parameters": {
+        "url": "={{ $('Settings').first().json.clipforgeUrl }}/api/jobs",
+        "options": {}
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "pick-the-most-viral",
+      "name": "Pick the most viral",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        -80
+      ],
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\n\n// Skip what was handled before: remembered here, and in Clipforge's own list of videos\nconst memory = $getWorkflowStaticData('global');\nmemory.done ??= [];\nconst idOf = (url) => (url ?? '').match(/(?:v=|youtu\\.be\\/|shorts\\/|live\\/)([\\w-]{11})/)?.[1];\nconst seen = new Set([...memory.done, ...$input.first().json.jobs.map((j) => idOf(j.source?.url)).filter(Boolean)]);\n\nconst seconds = (iso) => {\n  const [, d, h, m, sec] = (iso ?? '').match(/P(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?/) ?? [];\n  return (+d || 0) * 86400 + (+h || 0) * 3600 + (+m || 0) * 60 + (+sec || 0);\n};\n\nconst videos = $('Views and length').all().flatMap((i) => i.json.items ?? []).map((v) => {\n  const ageDays = Math.max(1, (Date.now() - Date.parse(v.snippet.publishedAt)) / 86400000);\n  const views = Number(v.statistics?.viewCount) || 0;\n  return {\n    id: v.id,\n    url: 'https://www.youtube.com/watch?v=' + v.id,\n    title: v.snippet.title,\n    channel: v.snippet.channelTitle,\n    duration: seconds(v.contentDetails?.duration),\n    live: (v.snippet.liveBroadcastContent ?? 'none') !== 'none',\n    views, ageDays,\n    viewsPerDay: Math.round(views / ageDays),\n    clipCount: s.clipsPerVideo,\n  };\n});\n\nconst best = videos\n  .filter((v) => !v.live && !seen.has(v.id) && v.views >= s.minViews && v.duration >= s.minMinutes * 60 && v.ageDays <= s.maxAgeDays)\n  .sort((a, b) => b.viewsPerDay - a.viewsPerDay)[0];\nif (!best) return []; // nothing new today: the run ends here\n\nmemory.done = [...memory.done, best.id].slice(-2000);\nreturn [{ json: best }];"
+      }
+    },
+    {
+      "id": "video-to-clip",
+      "name": "Video to clip",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2260,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "start-clipping",
+      "name": "Start clipping",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.clipforgeUrl }}/api/jobs",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.url, title: $json.title, duration: $json.duration, clipCount: $json.clipCount, mode: $('Settings').first().json.pickMode, quality: 1080 }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "wait-30-seconds",
+      "name": "Wait 30 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2700,
+        120
+      ],
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "webhookId": "0b7f7f0c-52cb-4a27-8c7e-5b0d8f1b6a11"
+    },
+    {
+      "id": "check-progress",
+      "name": "Check progress",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2920,
+        120
+      ],
+      "parameters": {
+        "url": "={{ $('Settings').first().json.clipforgeUrl }}/api/jobs/{{ $('Start clipping').first().json.id }}",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "check-result",
+      "name": "Check result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3140,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst job = $input.first().json.job;\nif (job.stage === 'error') throw new Error('Clipforge could not clip this video: ' + (job.error || job.message));\nif (job.stage === 'cancelled') throw new Error('The video was cancelled in Clipforge.');\nif (job.stage !== 'done') {\n  if ($runIndex * 30 > s.maxHours * 3600) throw new Error('Clipforge has not finished after ' + s.maxHours + ' hours. Stopped waiting.');\n  return [{ json: { finished: false, progress: job.progress, message: job.message } }];\n}\nif (!job.clips.length) throw new Error('Clipforge made no clips from this video.');\nif (s.requireSubtitles && job.transcriptMethod !== 'whisper') {\n  throw new Error('The clips have no subtitles because speech-to-text did not run, so nothing was posted. Run \"pip install faster-whisper\" on the Clipforge machine.');\n}\nreturn [{ json: { finished: true, job } }];"
+      }
+    },
+    {
+      "id": "finished-",
+      "name": "Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Finished?",
+              "leftValue": "={{ $json.finished }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "write-title-description-tags",
+      "name": "Write title, description, tags",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        40
+      ],
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst video = $('Video to clip').first().json;\nconst { job } = $input.first().json;\n\nconst STOP = new Set(('a an and are as at be been but by can could did do does dont for from get go going gonna got had has have he her here him his how i if im in is it its just know like me my no not now of oh ok okay on one or our out really right said say see she so some than that thats the their them then there these they thing this those to too up us was we well were what when where which who why will with would yeah yes you your youre'\n).split(' '));\nconst clean = (t) => (t ?? '').replace(/[<>]/g, '').replace(/\\s+/g, ' ').trim();\nconst shorten = (t, max) => [...t].length <= max ? t : [...t].slice(0, max - 1).join('').replace(/\\s+\\S*$/, '') + '…';\nconst keywords = (text, max) => {\n  const count = new Map();\n  for (const w of clean(text).toLowerCase().replace(/['’]/g, '').match(/[\\p{L}\\p{N}\\p{M}]{3,}/gu) ?? []) {\n    if (!STOP.has(w) && !/^\\d+$/.test(w)) count.set(w, (count.get(w) ?? 0) + 1);\n  }\n  return [...count].sort((a, b) => b[1] - a[1]).slice(0, max).map(([w]) => w);\n};\nconst hashtag = (t) => '#' + t.toLowerCase().replace(/[^\\p{L}\\p{N}\\p{M}]/gu, '');\n\nconst videoTitle = clean(video.title);\nconst usedTitles = new Set();\nreturn job.clips.map((clip, i) => {\n  // Clips can open mid-sentence: start from the first full sentence that is spoken\n  const speech = clean((clip.words ?? []).map((w) => w.word).join(' '));\n  const sentences = speech.split(/(?<=[.!?])\\s+/);\n  if (sentences.length > 1 && /^\\p{Ll}/u.test(sentences[0])) sentences.shift();\n  // very short sentences say too little on their own, and two clips shouldn't share a title\n  const name = sentences.find((t) => t.length >= 12 && !usedTitles.has(t)) ?? videoTitle + ' (part ' + (i + 1) + ')';\n  usedTitles.add(name);\n  const title = shorten(name, 90) + ' #shorts';\n\n  const spoken = keywords(speech, 8);\n  const topic = keywords(videoTitle, 6);\n  // YouTube allows 500 characters of tags in total\n  const tags = [];\n  let used = 0;\n  for (const t of [...s.extraTags.split(','), video.channel, ...topic, ...spoken]) {\n    const tag = clean(t).replace(/,/g, '').slice(0, 30);\n    if (!tag || tags.some((x) => x.toLowerCase() === tag.toLowerCase())) continue;\n    if (used + tag.length + 3 > 450) break;\n    tags.push(tag);\n    used += tag.length + 3; // quotes and a comma count too\n  }\n\n  const hashtags = [...new Set(['#shorts', video.channel && hashtag(video.channel), ...topic.slice(0, 3).map(hashtag)])].filter((h) => h && h.length > 1);\n  const description = [\n    shorten(sentences.join(' '), 220),\n    'Clipped from: ' + videoTitle + (video.channel ? ' by ' + clean(video.channel) : '') + '\\n' + video.url,\n    hashtags.join(' '),\n  ].filter(Boolean).join('\\n\\n');\n\n  // The first clip goes out right away. YouTube itself publishes the others later, even if this computer is off\n  const later = s.privacy === 'public' && i > 0 && s.minutesBetweenPosts > 0;\n  return { json: {\n    title, description, tags: tags.join(','),\n    privacy: later ? 'private' : s.privacy,\n    publishAt: later ? new Date(Date.now() + i * s.minutesBetweenPosts * 60000).toISOString() : undefined,\n    file: s.clipforgeUrl + clip.videoUrl,\n  } };\n});"
+      }
+    },
+    {
+      "id": "one-clip-at-a-time",
+      "name": "One clip at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3840,
+        40
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "download-clip",
+      "name": "Download clip",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4080,
+        120
+      ],
+      "parameters": {
+        "url": "={{ $json.file }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "upload-to-youtube",
+      "name": "Upload to YouTube",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        4300,
+        120
+      ],
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $('One clip at a time').item.json.title }}",
+        "regionCode": "US",
+        "categoryId": "={{ $('Settings').first().json.categoryId }}",
+        "options": {
+          "description": "={{ $('One clip at a time').item.json.description }}",
+          "tags": "={{ $('One clip at a time').item.json.tags }}",
+          "privacyStatus": "={{ $('One clip at a time').item.json.privacy }}",
+          "publishAt": "={{ $('One clip at a time').item.json.publishAt }}",
+          "selfDeclaredMadeForKids": "={{ $('Settings').first().json.madeForKids }}"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "note-the-result",
+      "name": "Note the result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4540,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const clip = $('One clip at a time').first().json;\nconst r = $input.first().json;\nconst error = r.uploadId ? undefined : (r.error?.message ?? r.error ?? r.message ?? 'YouTube returned no video id');\nreturn [{ json: {\n  title: clip.title,\n  link: r.uploadId ? 'https://youtu.be/' + r.uploadId : undefined,\n  goesPublic: r.uploadId ? (clip.publishAt ?? (clip.privacy === 'public' ? 'now' : 'no (' + clip.privacy + ')')) : undefined,\n  error,\n} }];"
+      }
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const results = $input.all().map((i) => i.json);\nconst failed = results.filter((r) => r.error);\n// Fail the run so a problem shows up red in n8n's list of executions\nif (failed.length) {\n  throw new Error(failed.length + ' of ' + results.length + ' uploads failed: ' + failed.map((r) => r.title + ': ' + (typeof r.error === 'string' ? r.error : JSON.stringify(r.error))).join(' | '));\n}\nreturn results.map((json) => ({ json }));"
+      }
+    },
+    {
+      "id": "note-setup",
+      "name": "Note: setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -420
+      ],
+      "parameters": {
+        "content": "## Clipforge → YouTube\n1. Start Clipforge, then check **clipforgeUrl** in **Settings**. If n8n runs in Docker, use `http://host.docker.internal:3000`.\n2. Choose your YouTube account in the 4 YouTube steps: **Find channel**, **Latest uploads**, **Views and length**, **Upload to YouTube**.\n3. Try it with the form, then turn the workflow on.\n\nClips are uploaded as **private** until you change **privacy** to `public` in **Settings**.",
+        "width": 620,
+        "height": 340
+      }
+    },
+    {
+      "id": "note-rights",
+      "name": "Note: rights",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -420
+      ],
+      "parameters": {
+        "content": "## Whose videos?\nOnly post clips you have permission for: your own videos, or creators with a clipping programme. Otherwise YouTube can remove the clips, and three copyright strikes can close your channel.",
+        "width": 520,
+        "height": 220
+      }
+    }
+  ],
+  "connections": {
+    "Every day": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clip any video (form)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Link pasted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Link pasted?": {
+      "main": [
+        [
+          {
+            "node": "Read the pasted link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "List channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the pasted link": {
+      "main": [
+        [
+          {
+            "node": "Use the pasted link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use the pasted link": {
+      "main": [
+        [
+          {
+            "node": "Video to clip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List channels": {
+      "main": [
+        [
+          {
+            "node": "Find channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find channel": {
+      "main": [
+        [
+          {
+            "node": "Check channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check channels": {
+      "main": [
+        [
+          {
+            "node": "Latest uploads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Latest uploads": {
+      "main": [
+        [
+          {
+            "node": "Views and length",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Views and length": {
+      "main": [
+        [
+          {
+            "node": "Already clipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already clipped": {
+      "main": [
+        [
+          {
+            "node": "Pick the most viral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick the most viral": {
+      "main": [
+        [
+          {
+            "node": "Video to clip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video to clip": {
+      "main": [
+        [
+          {
+            "node": "Start clipping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start clipping": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 seconds": {
+      "main": [
+        [
+          {
+            "node": "Check progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check progress": {
+      "main": [
+        [
+          {
+            "node": "Check result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check result": {
+      "main": [
+        [
+          {
+            "node": "Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finished?": {
+      "main": [
+        [
+          {
+            "node": "Write title, description, tags",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write title, description, tags": {
+      "main": [
+        [
+          {
+            "node": "One clip at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One clip at a time": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download clip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download clip": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to YouTube": {
+      "main": [
+        [
+          {
+            "node": "Note the result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Note the result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note the result": {
+      "main": [
+        [
+          {
+            "node": "One clip at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
