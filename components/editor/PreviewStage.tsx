@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { motion } from "framer-motion";
+import { Volume2, VolumeX } from "lucide-react";
 import { StickerIcon } from "./StickerIcon";
 import { CaptionOverlay } from "./CaptionOverlay";
-import type { EditorState } from "@/app/editor/[jobId]/[clipIndex]/page";
+import type { EditorState, MusicState } from "@/app/editor/[jobId]/[clipIndex]/page";
 import type { TextOverlaySpec, StickerSpec, CropSpec } from "@/lib/types";
 import type { ToolKey } from "./ToolTabs";
 import type { Timeline } from "@/lib/timeline";
@@ -48,6 +49,7 @@ export function PreviewStage({
   const containerRef = useRef<HTMLDivElement>(null);
   const dragState = useRef<{ x: number; y: number } | null>(null);
   const [panning, setPanning] = useState(false);
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -75,6 +77,13 @@ export function PreviewStage({
     const v = videoRef.current;
     if (v) v.playbackRate = state.speed;
   }, [state.speed, videoRef]);
+
+  // the clip's own sound, turned down under music just like in the export
+  const clipVolume = state.music ? state.music.duckOriginal : 1;
+  useEffect(() => {
+    const v = videoRef.current;
+    if (v) v.volume = Math.min(1, Math.max(0, clipVolume));
+  }, [clipVolume, videoRef]);
 
   // jump over removed ranges (silences / filler words) and loop inside the trim, every frame
   useEffect(() => {
@@ -150,7 +159,7 @@ export function PreviewStage({
           <video
             ref={videoRef}
             src={rawUrl}
-            muted
+            muted={muted}
             playsInline
             className="absolute inset-0 h-full w-full"
             style={
@@ -275,8 +284,12 @@ export function PreviewStage({
         })}
       </div>
 
+      {state.music && <MusicTrack music={state.music} videoRef={videoRef} timeline={timeline} muted={muted} />}
+
+      <div className="flex items-center gap-2">
       <button
         onClick={() => onPlayingChange(!playing)}
+        aria-label={playing ? "Pause" : "Play"}
         className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong text-paper transition hover:border-paper/40"
       >
         {playing ? (
@@ -290,8 +303,59 @@ export function PreviewStage({
           </svg>
         )}
       </button>
+      <button
+        onClick={() => setMuted((m) => !m)}
+        aria-label={muted ? "Unmute preview" : "Mute preview"}
+        title={muted ? "Unmute preview" : "Mute preview (doesn't affect the export)"}
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong text-paper transition hover:border-paper/40"
+      >
+        {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+      </button>
+      </div>
     </div>
   );
+}
+
+/** The added music, played in step with the preview the way the export mixes it: it starts with the
+ * finished video, runs on over cuts, loops if it's too short, and ignores the clip's speed. */
+function MusicTrack({
+  music,
+  videoRef,
+  timeline,
+  muted,
+}: {
+  music: MusicState;
+  videoRef: RefObject<HTMLVideoElement | null>;
+  timeline: Timeline;
+  muted: boolean;
+}) {
+  const ref = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    if (ref.current) ref.current.volume = Math.min(1, Math.max(0, music.volume));
+  }, [music.volume]);
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const a = ref.current;
+      const v = videoRef.current;
+      if (a && v && a.duration > 0) {
+        const want = timeline.map(v.currentTime) % a.duration;
+        const gap = Math.abs(a.currentTime - want);
+        // measured around the loop point, where "just ended" and "just started" are next to each other
+        if (!a.seeking && Math.min(gap, a.duration - gap) > 0.2) a.currentTime = want;
+        const run = !v.paused && !v.ended && v.readyState >= 3;
+        if (run && a.paused) a.play().catch(() => {});
+        else if (!run && !v.seeking && !a.paused) a.pause();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [timeline, videoRef]);
+
+  return <audio ref={ref} src={music.url} muted={muted} loop preload="auto" />;
 }
 
 /** The blurred, zoomed copy of the video that fills the frame behind a "fit" layout. It's a second
