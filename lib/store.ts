@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { ensureStorage, JOBS_DB } from "./paths";
-import type { Job } from "./types";
+import type { ClipResult, Job } from "./types";
 
 ensureStorage();
 
@@ -64,6 +64,18 @@ export function updateJob(id: string, patch: Partial<Job>) {
   db[id] = { ...existing, ...patch, updatedAt: Date.now() };
   persist();
   return db[id];
+}
+
+/**
+ * Change one clip, leaving the job's other clips as they are right now. Anything slow (an export, a
+ * transcription) must save through this rather than writing back the clip list it read when it started,
+ * which would undo whatever finished in the meantime. Returns false if the clip has since been deleted.
+ */
+export function updateClip(id: string, index: number, patch: Partial<ClipResult>): boolean {
+  const job = db[id];
+  if (!job?.clips.some((c) => c.index === index)) return false;
+  updateJob(id, { clips: job.clips.map((c) => (c.index === index ? { ...c, ...patch } : c)) });
+  return true;
 }
 
 export function deleteJob(id: string) {

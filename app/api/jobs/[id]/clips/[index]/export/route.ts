@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import fs from "node:fs";
 import path from "node:path";
-import { getJob, updateJob } from "@/lib/store";
+import { getJob, updateClip } from "@/lib/store";
 import { clipsDir } from "@/lib/paths";
 import { exportClip } from "@/lib/exportRender";
 import { toFileUrl } from "@/lib/url";
@@ -78,10 +79,11 @@ export async function POST(
     const videoRel = path.relative(process.cwd(), videoPath);
     const thumbRel = path.relative(process.cwd(), thumbPath);
 
-    const updatedClips = job.clips.map((c) =>
-      c.index === clipIndex ? { ...c, videoPath: videoRel, thumbPath: thumbRel } : c
-    );
-    updateJob(id, { clips: updatedClips });
+    if (!updateClip(id, clipIndex, { videoPath: videoRel, thumbPath: thumbRel })) {
+      // deleted while it was rendering: don't leave the new files behind
+      for (const f of [videoPath, thumbPath]) fs.rmSync(f, { force: true });
+      return NextResponse.json({ error: "This clip was deleted while it was exporting." }, { status: 404 });
+    }
 
     return NextResponse.json({
       videoUrl: toFileUrl(videoRel),

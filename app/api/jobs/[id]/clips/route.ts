@@ -17,10 +17,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
   }
   const { id } = await params;
+  const body = (await req.json().catch(() => ({}))) as { indexes?: unknown };
+  // read the job only after the last await, so the clip list written back below can't be out of date
   const job = getJob(id);
   if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
 
-  const body = (await req.json().catch(() => ({}))) as { indexes?: unknown };
   const indexes = Array.isArray(body.indexes) ? body.indexes.filter((n): n is number => Number.isInteger(n)) : [];
   if (!indexes.length) return NextResponse.json({ error: "No clips selected" }, { status: 400 });
   const doomed = new Set(indexes);
