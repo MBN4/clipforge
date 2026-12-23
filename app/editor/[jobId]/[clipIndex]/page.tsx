@@ -27,6 +27,7 @@ import {
 import { nanoid } from "nanoid";
 import { buildTimeline, normalizeRanges } from "@/lib/timeline";
 import { DEFAULT_AUDIO, DEFAULT_FILTERS, DEFAULT_POLISH } from "@/lib/editSpec";
+import { runExport } from "@/lib/exportClient";
 import { sfx } from "@/lib/sound";
 import { QUALITIES, normalizeQuality, type Quality } from "@/lib/quality";
 import { Select } from "@/components/ui/Select";
@@ -111,6 +112,7 @@ export default function EditorPage() {
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportWaiting, setExportWaiting] = useState(false);
   const [quality, setQuality] = useState<Quality>(1080);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportedUrl, setExportedUrl] = useState<string | null>(null);
@@ -271,20 +273,15 @@ export default function EditorPage() {
           ? { path: state.music.path, volume: state.music.volume, duckOriginal: state.music.duckOriginal }
           : null,
       };
-      const res = await fetch(`/api/jobs/${jobId}/clips/${clipIndex}/export`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(spec),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Export failed");
-      setExportedUrl(data.videoUrl);
+      const { videoUrl } = await runExport(jobId, clipIndex, spec, (s) => setExportWaiting(s === "waiting"));
+      setExportedUrl(videoUrl);
       sfx.jobDone();
     } catch (e: any) {
       setExportError(e.message);
       sfx.lose();
     } finally {
       setExporting(false);
+      setExportWaiting(false);
     }
   }
 
@@ -361,7 +358,7 @@ export default function EditorPage() {
           disabled={exporting}
           className="rounded-full bg-ember px-6 py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:opacity-50"
         >
-          {exporting ? "Exporting…" : "Export"}
+          {exportWaiting ? "Waiting…" : exporting ? "Exporting…" : "Export"}
         </button>
         </div>
       </header>
@@ -487,7 +484,9 @@ export default function EditorPage() {
           {exporting && (
             <>
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-line-strong border-t-ember" />
-              <span className="text-sm text-paper-dim">Rendering your edit…</span>
+              <span className="text-sm text-paper-dim">
+                {exportWaiting ? "Waiting for the current video step to finish. Your export is next." : "Rendering your edit…"}
+              </span>
             </>
           )}
           {exportError && <span className="text-sm text-ember">{exportError}</span>}

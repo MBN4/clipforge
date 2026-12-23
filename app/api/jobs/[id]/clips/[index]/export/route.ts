@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
-import { getJob, updateClip } from "@/lib/store";
-import { clipsDir, jobDir } from "@/lib/paths";
-import { exportClip } from "@/lib/exportRender";
-import { toFileUrl } from "@/lib/url";
-import { nanoid } from "nanoid";
+import { getJob } from "@/lib/store";
+import { jobDir } from "@/lib/paths";
+import { getExport, startExport } from "@/lib/exportJobs";
 import type { ExportSpec } from "@/lib/types";
 
+/** How an export is doing: `?exportId=` is what POST returned. */
+export async function GET(req: NextRequest) {
+  const status = getExport(req.nextUrl.searchParams.get("exportId") ?? "");
+  if (!status) return NextResponse.json({ error: "Export not found" }, { status: 404 });
+  return NextResponse.json(status);
+}
+
+/** Start an export. It runs in the background; poll GET for the result. */
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; index: string }> }
@@ -71,32 +77,5 @@ export async function POST(
   }
 
   const rawPath = path.join(process.cwd(), clip.rawPath);
-  const outDir = clipsDir(id);
-  const baseName = `clip-${clipIndex}-edit-${nanoid(6)}`;
-
-  try {
-    const { videoPath, thumbPath } = await exportClip({
-      rawPath,
-      outDir,
-      baseName,
-      spec: { ...spec, music },
-    });
-
-    const videoRel = path.relative(process.cwd(), videoPath);
-    const thumbRel = path.relative(process.cwd(), thumbPath);
-
-    if (!updateClip(id, clipIndex, { videoPath: videoRel, thumbPath: thumbRel })) {
-      // deleted while it was rendering: don't leave the new files behind
-      for (const f of [videoPath, thumbPath]) fs.rmSync(f, { force: true });
-      return NextResponse.json({ error: "This clip was deleted while it was exporting." }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      videoUrl: toFileUrl(videoRel),
-      thumbUrl: toFileUrl(thumbRel),
-    });
-  } catch (e: any) {
-    console.error("[export] failed", e);
-    return NextResponse.json({ error: "Export failed. Try simplifying the edit and try again." }, { status: 500 });
-  }
+  return NextResponse.json({ exportId: startExport(id, clipIndex, rawPath, { ...spec, music }) }, { status: 202 });
 }

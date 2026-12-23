@@ -10,6 +10,7 @@ import {
   normalizeCaptionStyle,
   type CaptionStyle,
 } from "@/lib/captions";
+import { runExport } from "@/lib/exportClient";
 import { captionFontCss, getCaptionFont } from "@/lib/captionFonts";
 import { Select } from "@/components/ui/Select";
 import type { ClientClip } from "@/lib/serialize";
@@ -133,21 +134,16 @@ export function BulkCaptionsDialog({ items, onClose, onDone }: { items: BulkItem
           words = data.words;
         }
         set(item, "rendering");
-        const res = await fetch(`/api/jobs/${item.jobId}/clips/${item.clip.index}/export`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            trim: { start: 0, end: item.clip.duration },
-            crop: { x: 0.5, y: 0.5, zoom: 1 },
-            captions: { enabled: true, chunks: groupWordsIntoChunks(words, 3), style },
-            textOverlays: [],
-            stickers: [],
-            filters: { brightness: 0, contrast: 0, saturation: 0 },
-            music: null,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Render failed");
+        const spec = {
+          trim: { start: 0, end: item.clip.duration },
+          crop: { x: 0.5, y: 0.5, zoom: 1 },
+          captions: { enabled: true, chunks: groupWordsIntoChunks(words, 3), style },
+          textOverlays: [],
+          stickers: [],
+          filters: { brightness: 0, contrast: 0, saturation: 0 },
+          music: null,
+        };
+        await runExport(item.jobId, item.clip.index, spec, (s) => set(item, "rendering", s === "waiting" ? "Waiting for the current video step to finish…" : undefined));
         set(item, "done");
       } catch (e) {
         set(item, "failed", e instanceof Error ? e.message : "Failed");
@@ -249,7 +245,7 @@ export function BulkCaptionsDialog({ items, onClose, onDone }: { items: BulkItem
                       <span className="block text-paper-dim">
                         {st.s === "waiting" && "Waiting"}
                         {st.s === "transcribing" && "Transcribing speech…"}
-                        {st.s === "rendering" && "Adding captions…"}
+                        {st.s === "rendering" && (st.note ?? "Adding captions…")}
                         {st.s === "done" && "Captions added"}
                         {(st.s === "skipped" || st.s === "failed") && (st.note ?? st.s)}
                       </span>
