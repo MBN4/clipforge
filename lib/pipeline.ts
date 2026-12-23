@@ -80,7 +80,10 @@ async function pipelineBody(
     if (sourceUrl) {
       // A finished live stream can be 10+ hours: downloading it whole never finishes. Slice it instead —
       // the user's range if they chose one, otherwise the most-watched stretch.
-      const fullLength = getJob(jobId)?.sourceDuration;
+      // (sourceDuration can't be used here: on a retry it may already be the downloaded section's length.
+      // The fallbacks cover jobs saved before fullDuration existed.)
+      const job = getJob(jobId);
+      const fullLength = job?.fullDuration ?? job?.series?.videoEnd ?? job?.sourceDuration;
       let fetchNote = "Fetching video…";
       if (fullLength && fullLength > MAX_WHOLE_DOWNLOAD) {
         if (!range) {
@@ -103,7 +106,7 @@ async function pipelineBody(
         sourcePath = await withSlot("download", 1, priority, () => {
           updateJob(jobId, { waiting: false, waitedMs: waitedMs(), message: fetchNote });
           // slicing with --download-sections only pays off for a small piece of a very long video
-          const total = getJob(jobId)?.sourceDuration;
+          const total = fullLength;
           const useSections = !!range && !!total && total >= 1200 && (range.end - range.start <= total * 0.3 || total > MAX_WHOLE_DOWNLOAD);
           let shown = 8;
           return downloadFromUrl(sourceUrl, dir, {
