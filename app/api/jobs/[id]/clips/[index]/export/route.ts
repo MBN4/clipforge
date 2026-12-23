@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 import { getJob, updateClip } from "@/lib/store";
-import { clipsDir } from "@/lib/paths";
+import { clipsDir, jobDir } from "@/lib/paths";
 import { exportClip } from "@/lib/exportRender";
 import { toFileUrl } from "@/lib/url";
 import { nanoid } from "nanoid";
@@ -59,6 +59,17 @@ export async function POST(
     })),
   };
 
+  // music may only be a track uploaded for this video (see the music route), never another file on the machine
+  let music: ExportSpec["music"] = null;
+  if (spec.music) {
+    const assets = path.join(jobDir(id), "assets") + path.sep;
+    const file = typeof spec.music.path === "string" ? path.resolve(process.cwd(), spec.music.path) : "";
+    if (!file.startsWith(assets) || !fs.existsSync(file)) {
+      return NextResponse.json({ error: "That music track isn't available. Upload it again." }, { status: 400 });
+    }
+    music = { ...spec.music, path: file };
+  }
+
   const rawPath = path.join(process.cwd(), clip.rawPath);
   const outDir = clipsDir(id);
   const baseName = `clip-${clipIndex}-edit-${nanoid(6)}`;
@@ -68,12 +79,7 @@ export async function POST(
       rawPath,
       outDir,
       baseName,
-      spec: {
-        ...spec,
-        music: spec.music
-          ? { ...spec.music, path: path.join(process.cwd(), spec.music.path) }
-          : null,
-      },
+      spec: { ...spec, music },
     });
 
     const videoRel = path.relative(process.cwd(), videoPath);
