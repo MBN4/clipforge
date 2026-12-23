@@ -159,9 +159,10 @@ export async function exportClip({ rawPath, outDir, baseName, spec }: ExportInpu
   for (const st of stickers) {
     const win = tl.mapWindow(st.start, st.end);
     if (!win) continue;
-    const svgPath = writeStickerSvg(st.type, st.color, outDir, `${baseName}-sticker-${st.id}`);
-    tmpFiles.push(svgPath);
     const inputIdx = nextInputIndex++;
+    // named by our own counter: st.id comes from the browser, so it must never be part of a file path
+    const svgPath = writeStickerSvg(st.type, st.color, outDir, `${baseName}-sticker-${inputIdx}`);
+    tmpFiles.push(svgPath);
     inputs.push("-i", svgPath);
     const sizePx = Math.max(20, st.size) * k;
     const outLabel = `stk${inputIdx}`;
