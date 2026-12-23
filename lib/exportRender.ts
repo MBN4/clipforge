@@ -253,7 +253,11 @@ export async function exportClip({ rawPath, outDir, baseName, spec }: ExportInpu
     if (aLabel) {
       audioFilters.push(`[${aLabel}]volume=${Math.max(0, Math.min(1, music.duckOriginal))}[origA]`);
       audioFilters.push(musicChain);
-      audioFilters.push(`[origA][musicA]amix=inputs=2:duration=first:dropout_transition=0[aout]`);
+      // normalize=0: by default amix halves both sounds. At full level two loud ones can add up past the
+      // maximum, so a limiter catches the peaks (level=false stops it from also boosting quiet mixes).
+      audioFilters.push(
+        `[origA][musicA]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:level=false[aout]`
+      );
     } else {
       audioFilters.push(musicChain.replace("[musicA]", "[aout]"));
     }
