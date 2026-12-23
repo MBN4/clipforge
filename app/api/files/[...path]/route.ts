@@ -52,6 +52,12 @@ const MIME: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
 };
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
@@ -68,7 +74,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
   const stat = fs.statSync(full);
   const range = req.headers.get("range");
 
-  if (range && ext === ".mp4") {
+  // video and music both need ranges, or the browser can't seek in them
+  if (range && /^(video|audio)\//.test(contentType)) {
     const match = range.match(/bytes=(\d+)-(\d*)/);
     const start = match ? parseInt(match[1], 10) : 0;
     const end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
