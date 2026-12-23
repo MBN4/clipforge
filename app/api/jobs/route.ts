@@ -124,6 +124,7 @@ export async function POST(req: NextRequest) {
     title,
     thumbnail,
     sourceDuration: duration,
+    fullDuration: duration,
     request: { clipCount, range, mode, quality },
     series,
     stage: "queued",

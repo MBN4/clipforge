@@ -97,7 +97,10 @@ export interface Job {
   progress: number;
   message: string;
   error?: string;
+  /** Length of the footage being processed: once downloaded, that is just the chosen section. */
   sourceDuration?: number;
+  /** Length of the whole source video. Never overwritten, so a retry still knows a long video is long. */
+  fullDuration?: number;
   transcriptMethod?: "whisper" | "heuristic";
   clips: ClipResult[];
   /** Display name — the video title, or the uploaded filename. */

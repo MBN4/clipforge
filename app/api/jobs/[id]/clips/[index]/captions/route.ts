@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "node:path";
-import { getJob, updateJob } from "@/lib/store";
+import { getJob, updateClip } from "@/lib/store";
 import { jobDir } from "@/lib/paths";
 import { CaptionGenError, transcribeClipWords } from "@/lib/transcribe";
 import { TRANSCRIBE_WEIGHT, withSlot } from "@/lib/scheduler";
@@ -40,7 +40,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         { status: 422 }
       );
     }
-    updateJob(id, { clips: job.clips.map((c) => (c.index === clipIndex ? { ...c, words } : c)) });
+    if (!updateClip(id, clipIndex, { words })) {
+      return NextResponse.json({ error: "This clip was deleted while it was being transcribed.", code: "failed" }, { status: 404 });
+    }
     return NextResponse.json({ words, language: detected });
   } catch (e) {
     if (e instanceof CaptionGenError) {

@@ -47,7 +47,7 @@ export function JobCard({ job, now, line, onCancel }: { job: ClientJob; now: num
                   {job.request?.range ? (
                     <Chip icon={Scissors}>
                       Clipped {fmtTimestamp(job.request.range.start)}–{fmtTimestamp(job.request.range.end)}
-                      {job.sourceDuration ? ` of ${fmtTimestamp(job.sourceDuration)}` : ""}
+                      {job.fullDuration ? ` of ${fmtTimestamp(job.fullDuration)}` : ""}
                     </Chip>
                   ) : null}
                   {job.series ? (
